@@ -1,0 +1,44 @@
+name: Build S11Lab APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack Latest ZIP
+        run: |
+          ZIP_FILE=$(ls S11Lab*.zip 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ОШИБКА: в корне репозитория нет архива S11Lab*.zip!"
+            exit 1
+          fi
+          echo "Собираю архив: $ZIP_FILE"
+          rm -rf work && mkdir -p work
+          unzip -o "$ZIP_FILE" -d work
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        working-directory: work
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: S11Lab-debug-apk
+          path: work/app/build/outputs/apk/debug/*.apk
